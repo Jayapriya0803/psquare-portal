@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P Square Goods Transport</title>
+<meta name="claude:search" content="A booking request page for P Square goods vehicles in Thanjavur. Pick a vehicle size, enter pickup and drop details, then send the request by WhatsApp or copy it. Teal and amber, mobile friendly.">
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#16251f;--ink:#e7f2ef;--mute:#9db3ae;--brand:#2dd4bf;--line:#2b403a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand)}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
+.v{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v label{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.v label:has(:checked){border-color:var(--accent)}.v b{display:block}.v span{font-size:.85rem;color:var(--mute)}
+.f{display:block;margin-bottom:10px}input:not([type=radio]),textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:10px;border:0;margin-top:10px;font:600 1rem system-ui;background:var(--accent);color:#221800;text-decoration:none;cursor:pointer}
+#out{display:none;margin-top:16px}#copy{background:var(--line);color:var(--ink)}
+</style></head><body><main>
+<h1>P Square</h1><p>Goods pickup and delivery in Thanjavur</p>
+<form id="form">
+<h2>Choose a vehicle</h2><div class="v">
+<label><input type="radio" name="v" value="Bike"><b>Bike</b><span>Two-wheeler, one small box, up to 20 kg</span></label>
+<label><input type="radio" name="v" value="Mini" checked><b>Mini</b><span>3-wheeler, up to 500 kg</span></label>
+<label><input type="radio" name="v" value="Swift"><b>Swift</b><span>Mini truck, up to 750 kg</span></label>
+<label><input type="radio" name="v" value="Cargo"><b>Cargo</b><span>Pickup, up to 1.5 tonnes</span></label>
+<label><input type="radio" name="v" value="Max"><b>Max</b><span>Truck, up to 2.5 tonnes</span></label>
+</div>
+<h2>Trip details</h2>
+<label class="f">Your name<input id="name" required></label>
+<label class="f">Mobile number<input id="phone" type="tel" pattern="[0-9+ ]{10,15}" required></label>
+<label class="f">Pickup address<input id="from" required></label>
+<label class="f">Drop address<input id="to" required></label>
+<label class="f">Date and time<input id="when" type="datetime-local" required></label>
+<label class="f">Material and approximate weight<textarea id="load" rows="2" required></textarea></label>
+<button>Prepare booking request</button>
+</form>
+<div id="out"><h2>Your request</h2><textarea id="msg" rows="8" readonly></textarea>
+<a class="btn" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a>
+<button id="copy" type="button">Copy request</button>
+<p>The booking is confirmed only after P Square replies with the fare.</p></div>
+</main>
+<script>
+const WHATSAPP = ""; // P Square number with country code, e.g. 91XXXXXXXXXX
+const $ = id => document.getElementById(id);
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = `New booking - P Square Thanjavur
+Vehicle: ${document.querySelector('[name=v]:checked').value}
+Name: ${$("name").value}
+Mobile: ${$("phone").value}
+Pickup: ${$("from").value}
+Drop: ${$("to").value}
+When: ${$("when").value.replace("T"," ")}
+Material: ${$("load").value}`;
+  $("msg").value = text;
+  $("wa").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+  $("out").style.display = "block";
+  $("out").scrollIntoView({behavior:"smooth"});
+});
+$("copy").addEventListener("click", () => navigator.clipboard.writeText($("msg").value)
+  .then(() => $("copy").textContent = "Copied", () => $("msg").select()));
+</script></body></html>
