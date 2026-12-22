@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>P Square booking status</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#16251f;--ink:#e7f2ef;--mute:#9db3ae;--brand:#2dd4bf;--line:#2b403a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand)}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
+.v{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v label{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.v label:has(:checked){border-color:var(--accent)}.v b{display:block}.v span{font-size:.85rem;color:var(--mute)}
+.f{display:block;margin-bottom:10px}input:not([type=radio]),textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:10px;border:0;margin-top:10px;font:600 1rem system-ui;background:var(--accent);color:#221800;text-decoration:none;cursor:pointer}
+.map{width:100%;height:200px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+a.btn[hidden]{display:none}#error{color:#dc2626}
+#out{display:none;margin-top:16px}#copy,#here{background:var(--line);color:var(--ink)}#here{margin:0}#here-status{font-size:.85rem;margin:4px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}.card p{margin:4px 0;color:var(--ink);overflow-wrap:anywhere}.badge{font-weight:700;color:var(--brand)}a{color:var(--brand)}a.btn{color:#221800}select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}#error{color:#dc2626}[hidden]{display:none!important}.plain{background:var(--line);color:var(--ink)}</style></head><body><main>
+<h1>P Square</h1><p>Booking status</p><div id="box" class="card">Loading...</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const LABEL = { new: "Received", assigned: "Confirmed, porter assigned", picked_up: "Picked up", delivered: "Delivered", cancelled: "Cancelled" };
+const mapUrl = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+async function load() {
+  try {
+    const res = await fetch(`/api/status?t=${encodeURIComponent(new URLSearchParams(location.search).get("t"))}`);
+    const b = await res.json();
+    if (!res.ok) return $("box").textContent = b.error;
+    const d = b.driver;
+    $("box").innerHTML = `<p><b>${esc(b.ref)}</b></p><p class="badge">${esc(LABEL[b.status])}</p>
+      <p>Vehicle: ${esc(b.vehicle)}</p><p>Pickup: ${esc(b.pickup)}</p><p>Drop: ${esc(b.drop)}</p>
+      <p>When: ${esc(b.when.replace("T", " "))}</p>${b.fare ? `<p>Fare: Rs ${esc(b.fare)}</p>` : ""}
+      ${d ? `<h2>Your porter</h2><p>${esc(d.name)}</p><p>Vehicle number: ${esc(d.vehicleNo)}</p>${d.phone ? `<p><a href="tel:${esc(d.phone)}">Call ${esc(d.phone)}</a></p>` : ""}` : ""}`;
+  } catch { $("box").textContent = "Could not load. Check your internet."; }
+}
+load();
+setInterval(load, 30000);
+</script></body></html>

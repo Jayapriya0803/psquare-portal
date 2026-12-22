@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>P Square back office</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#16251f;--ink:#e7f2ef;--mute:#9db3ae;--brand:#2dd4bf;--line:#2b403a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand)}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
+.v{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v label{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.v label:has(:checked){border-color:var(--accent)}.v b{display:block}.v span{font-size:.85rem;color:var(--mute)}
+.f{display:block;margin-bottom:10px}input:not([type=radio]),textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:10px;border:0;margin-top:10px;font:600 1rem system-ui;background:var(--accent);color:#221800;text-decoration:none;cursor:pointer}
+.map{width:100%;height:200px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+a.btn[hidden]{display:none}#error{color:#dc2626}
+#out{display:none;margin-top:16px}#copy,#here{background:var(--line);color:var(--ink)}#here{margin:0}#here-status{font-size:.85rem;margin:4px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}.card p{margin:4px 0;color:var(--ink);overflow-wrap:anywhere}.badge{font-weight:700;color:var(--brand)}a{color:var(--brand)}a.btn{color:#221800}select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}#error{color:#dc2626}[hidden]{display:none!important}.plain{background:var(--line);color:var(--ink)}</style></head><body><main>
+<h1>P Square</h1><p id="who">Back office</p>
+<p id="error" role="alert"></p>
+<form id="login" hidden>
+<label class="f">Username (porters: mobile number)<input id="username" autocomplete="username" autocapitalize="none" required></label>
+<label class="f">Password or PIN<input id="password" type="password" autocomplete="current-password" required></label>
+<button>Sign in</button></form>
+<div id="app" hidden>
+<p id="plan" hidden></p>
+<button id="refresh" class="plain" type="button">Refresh</button>
+<label class="f" id="filter-row">Show<select id="filter"><option value="open">Open bookings</option><option value="all">All bookings</option></select></label>
+<div id="list"></div>
+<section id="team" hidden><h2>Porters</h2><p>Porters can register at <a href="/register/">the registration form</a>.</p><div id="drivers"></div>
+<form id="add" class="card"><h2>Add a porter</h2>
+<label class="f">Name<input id="d-name" required></label>
+<label class="f">Mobile number<input id="d-phone" type="tel" required></label>
+<label class="f">Vehicle number<input id="d-vehicle" required></label>
+<label class="f">PIN (6 to 12 digits)<input id="d-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6,12}" required></label>
+<button>Add porter</button></form></section>
+<button id="logout" class="plain" type="button">Sign out</button></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const LABEL = { new: "Received", assigned: "Confirmed, porter assigned", picked_up: "Picked up", delivered: "Delivered", cancelled: "Cancelled" };
+const mapUrl = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+let user, drivers = [], bookings = [], dirty = false;
+
+async function api(path, method = "GET", body) {
+  const res = await fetch(`/api/${path}`, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status });
+  return data;
+}
+function fail(e) {
+  if (e.status === 401 && user) return location.reload();
+  $("error").textContent = e.message;
+}
+// Runs an action, then reloads the list.
+async function act(path, method, body) {
+  $("error").textContent = "";
+  try { await api(path, method, body); await load(); return true; }
+  catch (e) { fail(e); scrollTo(0, 0); return false; }
+}
+
+const whatsapp = b => {
+  const digits = b.phone.replace(/\D/g, "");
+  const link = `${location.origin}/status/?t=${b.token}`;
+  const text = `Your P Square booking ${b.ref} is confirmed. Fare: Rs ${b.fare}. To check your status, click: ${link}`;
+  return `https://wa.me/${digits.length === 10 ? "91" + digits : digits}?text=${encodeURIComponent(text)}`;
+};
+const button = (b, status, label, cls = "") => `<button type="button" class="${cls}" data-id="${b.id}" data-status="${status}">${label}</button>`;
+
+function card(b) {
+  const office = user.role === "office";
+  const open = ["new", "assigned", "picked_up"].includes(b.status);
+  const options = drivers.filter(d => (d.active && !d.expired) || d.id === b.driver_id)
+    .map(d => `<option value="${d.id}" ${d.id === b.driver_id ? "selected" : ""}>${esc(d.name)} (${esc(d.vehicle_no)})</option>`).join("");
+  return `<div class="card"><p><b>${b.ref}</b> <span class="badge">${LABEL[b.status]}</span></p>
+    <p>${esc(b.when_at.replace("T", " "))} · ${esc(b.vehicle)}</p>
+    <p>${esc(b.name)} · <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></p>
+    <p>Pickup: ${esc(b.pickup)} · <a href="${mapUrl(b.pin || b.pickup)}" target="_blank" rel="noopener">Map</a></p>
+    <p>Drop: ${esc(b.drop_addr)} · <a href="${mapUrl(b.drop_addr)}" target="_blank" rel="noopener">Map</a></p>
+    <p>Load: ${esc(b.material)}</p>${b.fare ? `<p>Fare: Rs ${b.fare}</p>` : ""}
+    ${office && open ? `<form class="assign" data-id="${b.id}">
+      <label class="f">Fare (Rs)<input type="number" min="1" name="fare" value="${b.fare ?? ""}" required></label>
+      <select name="driver" required><option value="">Choose porter</option>${options}</select>
+      <button>${b.driver_id ? "Save changes" : "Confirm and assign"}</button></form>` : ""}
+    ${office && b.driver_id && b.status !== "cancelled" ? `<a class="btn" target="_blank" rel="noopener" href="${esc(whatsapp(b))}">Send confirmation on WhatsApp</a>` : ""}
+    ${b.status === "assigned" ? button(b, "picked_up", "Picked up") : ""}
+    ${b.status === "picked_up" ? button(b, "delivered", "Delivered") : ""}
+    ${office && open ? button(b, "cancelled", "Cancel booking", "plain") : ""}</div>`;
+}
+
+function render() {
+  const all = $("filter").value === "all";
+  const shown = bookings.filter(b => all || !["delivered", "cancelled"].includes(b.status));
+  $("list").innerHTML = shown.map(card).join("") || "<p>No bookings to show.</p>";
+  $("drivers").innerHTML = drivers.map(d => `<div class="card"><p>${esc(d.name)} · ${esc(d.phone)} · ${esc([d.vehicle_type, d.vehicle_no].filter(Boolean).join(" "))}${d.approved ? (d.active ? "" : " (off)") : ' <span class="badge">Waiting for approval</span>'}</p>
+    ${d.age ? `<p>Age ${d.age} · <a href="https://wa.me/91${esc(d.whatsapp)}" target="_blank" rel="noopener">WhatsApp ${esc(d.whatsapp)}</a></p><p>${esc(d.vehicle_desc)}</p>` : ""}
+    ${d.approved ? `<p>${d.expired ? '<span class="badge">Plan ended</span>' : "Plan valid until"} ${d.paid_until ?? ""}</p><button type="button" data-paid="${d.id}">Record Rs 200 payment (1 year)</button>` : ""}
+    <button type="button" class="plain" data-driver="${d.id}" data-active="${d.active ? "" : 1}">${!d.approved ? "Approve" : d.active ? "Turn off sign-in" : "Turn on sign-in"}</button>
+    <form class="pin" data-id="${d.id}"><label class="f">New PIN<input type="password" name="pin" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6,12}" required></label><button class="plain">Change PIN</button></form></div>`).join("") || "<p>No porters yet. Add one below.</p>";
+  dirty = false;
+}
+
+async function load() {
+  if (user.role === "office") drivers = (await api("drivers")).drivers;
+  bookings = (await api("bookings")).bookings;
+  render();
+}
+async function start() {
+  user = await api("login");
+  $("login").hidden = true;
+  $("app").hidden = false;
+  $("who").textContent = `${user.role === "office" ? "Back office" : "My jobs"} · ${user.name}`;
+  if (user.role === "driver" && user.paidUntil) {
+    const ended = user.paidUntil < new Date().toLocaleDateString("en-CA");
+    $("plan").textContent = ended ? `Your plan ended on ${user.paidUntil}. Pay Rs 200 to the office to get new jobs for 1 year.` : `Your plan is valid until ${user.paidUntil}. After that it is Rs 200 per year.`;
+    $("plan").hidden = false;
+  }
+  $("team").hidden = $("filter-row").hidden = user.role !== "office";
+  await load();
+  // Do not redraw while someone is typing.
+  setInterval(() => { if (!dirty) load().catch(fail); }, 30000);
+}
+
+$("login").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("error").textContent = "";
+  try { await api("login", "POST", { username: $("username").value, password: $("password").value }); await start(); }
+  catch (err) { fail(err); }
+});
+$("list").addEventListener("input", () => dirty = true);
+$("team").addEventListener("input", () => dirty = true);
+$("app").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target;
+  if (form.id === "add") {
+    if (await act("drivers", "POST", { name: $("d-name").value, phone: $("d-phone").value, vehicleNo: $("d-vehicle").value, pin: $("d-pin").value })) form.reset();
+  } else if (form.className === "assign") {
+    await act("bookings", "PATCH", { id: form.dataset.id, driverId: form.elements.driver.value, fare: form.elements.fare.value });
+  } else if (form.className === "pin") {
+    await act("drivers", "PATCH", { id: form.dataset.id, pin: form.elements.pin.value });
+  }
+});
+$("app").addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.status) {
+    if ((b.dataset.status === "cancelled" || b.dataset.status === "delivered") && !confirm(`Mark this booking as ${LABEL[b.dataset.status]}?`)) return;
+    await act("bookings", "PATCH", { id: b.dataset.id, status: b.dataset.status });
+  } else if (b.dataset.paid) {
+    if (confirm("Have you received Rs 200 from this porter? This adds 1 year.")) await act("drivers", "PATCH", { id: b.dataset.paid, paid: true });
+  } else if (b.dataset.driver) await act("drivers", "PATCH", { id: b.dataset.driver, active: Boolean(b.dataset.active) });
+});
+$("refresh").addEventListener("click", () => load().catch(fail));
+$("filter").addEventListener("change", render);
+$("logout").addEventListener("click", async () => { await api("login", "DELETE", {}).catch(fail); location.reload(); });
+start().catch(e => { if (e.status === 401) $("login").hidden = false; else fail(e); });
+</script></body></html>

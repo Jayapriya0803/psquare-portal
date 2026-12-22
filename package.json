@@ -1,0 +1,16 @@
+{
+  "name": "psquare-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=.env.local dev.js",
+    "setup": "node --env-file=.env.local scripts/setup.js",
+    "test": "node test/flow.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>P Square porter registration</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#16251f;--ink:#e7f2ef;--mute:#9db3ae;--brand:#2dd4bf;--line:#2b403a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand)}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
+.v{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v label{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.v label:has(:checked){border-color:var(--accent)}.v b{display:block}.v span{font-size:.85rem;color:var(--mute)}
+.f{display:block;margin-bottom:10px}input:not([type=radio]),textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:10px;border:0;margin-top:10px;font:600 1rem system-ui;background:var(--accent);color:#221800;text-decoration:none;cursor:pointer}
+.map{width:100%;height:200px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+a.btn[hidden]{display:none}#error{color:#dc2626}
+#out{display:none;margin-top:16px}#copy,#here{background:var(--line);color:var(--ink)}#here{margin:0}#here-status{font-size:.85rem;margin:4px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}.card p{margin:4px 0;color:var(--ink);overflow-wrap:anywhere}.badge{font-weight:700;color:var(--brand)}a{color:var(--brand)}a.btn{color:#221800}select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}#error{color:#dc2626}[hidden]{display:none!important}.plain{background:var(--line);color:var(--ink)}</style></head><body><main>
+<h1>P Square</h1><p>Porter registration</p>
+<p><b>First month free. After that, Rs 200 per year</b>, paid to the office. The free month starts when you are approved.</p>
+<form id="form">
+<label class="f">Your name<input id="name" required></label>
+<label class="f">Age<input id="age" type="number" inputmode="numeric" min="18" max="80" required></label>
+<label class="f">Phone number (10 digits)<input id="phone" type="tel" inputmode="numeric" pattern="[0-9]{10}" required></label>
+<label class="f">WhatsApp number (leave blank if same as phone)<input id="whatsapp" type="tel" inputmode="numeric" pattern="[0-9]{10}"></label>
+<label class="f">Vehicle type<select id="vehicle" required><option value="">Choose</option><option>Bike</option><option>Mini</option><option>Swift</option><option>Cargo</option><option>Max</option></select></label>
+<label class="f">Vehicle number<input id="vehicle-no" required></label>
+<label class="f">Vehicle description (model, colour, load capacity)<textarea id="description" rows="2" maxlength="300" required></textarea></label>
+<label class="f">Choose a PIN (6 to 12 digits)<input id="pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6,12}" required></label>
+<button id="send">Register</button><p id="error" role="alert"></p></form>
+<div id="done" class="card" hidden><p><b>Registration received.</b></p><p>After the office approves you, sign in with your phone number and PIN on the <a href="/admin/">porter sign-in page</a>.</p></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("send").disabled = true;
+  $("error").textContent = "";
+  try {
+    const res = await fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: $("name").value, age: $("age").value, whatsapp: $("whatsapp").value, description: $("description").value, phone: $("phone").value, vehicle: $("vehicle").value, vehicleNo: $("vehicle-no").value, pin: $("pin").value }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    $("form").hidden = true;
+    $("done").hidden = false;
+  } catch (err) {
+    $("error").textContent = err instanceof TypeError || err instanceof SyntaxError ? "Could not send. Check your internet and try again." : err.message;
+    $("send").disabled = false;
+  }
+});
+</script></body></html>

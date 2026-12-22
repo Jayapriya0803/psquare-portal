@@ -14,6 +14,7 @@ main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand
 .f{display:block;margin-bottom:10px}input:not([type=radio]),textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
 button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:10px;border:0;margin-top:10px;font:600 1rem system-ui;background:var(--accent);color:#221800;text-decoration:none;cursor:pointer}
 .map{width:100%;height:200px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+a.btn[hidden]{display:none}#error{color:#dc2626}
 #out{display:none;margin-top:16px}#copy,#here{background:var(--line);color:var(--ink)}#here{margin:0}#here-status{font-size:.85rem;margin:4px 0 8px}
 </style></head><body><main>
 <h1>P Square</h1><p>Goods pickup and delivery in Thanjavur</p>
@@ -35,11 +36,14 @@ button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radi
 <iframe class="map" id="to-map" title="Drop location on Google Maps" loading="lazy" src="https://maps.google.com/maps?q=Thanjavur&output=embed"></iframe>
 <label class="f">Date and time<input id="when" type="datetime-local" required></label>
 <label class="f">Material and approximate weight<textarea id="load" rows="2" required></textarea></label>
-<button>Prepare booking request</button>
+<button id="book">Book now</button><p id="error" role="alert"></p>
 </form>
-<div id="out"><h2>Your request</h2><textarea id="msg" rows="11" readonly></textarea>
+<div id="out"><h2>Request received</h2>
+<p>Your booking ID is <b id="ref"></b></p>
+<textarea id="msg" rows="4" readonly></textarea>
+<a class="btn" id="track" target="_blank" rel="noopener">Check booking status</a>
 <a class="btn" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a>
-<button id="copy" type="button">Copy request</button>
+<button id="copy" type="button">Copy booking ID and link</button>
 <p>The booking is confirmed only after P Square replies with the fare.</p></div>
 </main>
 <script>
@@ -48,7 +52,6 @@ const $ = id => document.getElementById(id);
 let pin = ""; // "lat,lng" of the pickup, set by the location button
 const showMap = (id, q) => $(`${id}-map`).src = `https://maps.google.com/maps?q=${encodeURIComponent(q)}&output=embed`;
 const place = id => { if (id === "from" && pin) return pin; const v = $(id).value.trim(); return /tamil/i.test(v) ? v : `${v}, Tamil Nadu`; };
-const mapLink = id => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place(id))}`;
 ["from","to"].forEach(id => {
   let timer;
   $(id).addEventListener("input", () => {
@@ -78,22 +81,35 @@ $("when").addEventListener("click", () => { try { $("when").showPicker(); } catc
 const setMin = () => $("when").min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 setMin();
 $("when").addEventListener("focus", setMin);
-$("form").addEventListener("submit", e => {
+$("form").addEventListener("submit", async e => {
   e.preventDefault();
-  const text = `New booking - P Square Thanjavur
-Vehicle: ${document.querySelector('[name=v]:checked').value}
-Name: ${$("name").value}
-Mobile: ${$("phone").value}
-Pickup: ${$("from").value}
-Pickup map: ${mapLink("from")}
-Drop: ${$("to").value}
-Drop map: ${mapLink("to")}
-When: ${$("when").value.replace("T"," ")}
-Material: ${$("load").value}`;
-  $("msg").value = text;
-  $("wa").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
-  $("out").style.display = "block";
-  $("out").scrollIntoView({behavior:"smooth"});
+  $("book").disabled = true;
+  $("error").textContent = "";
+  try {
+    const res = await fetch("/api/bookings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        vehicle: document.querySelector('[name=v]:checked').value, name: $("name").value, phone: $("phone").value,
+        from: $("from").value, to: $("to").value, pin, when: $("when").value, material: $("load").value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    const link = `${location.origin}/status/?t=${data.token}`;
+    const text = `P Square booking ${data.id}\nStatus: ${link}`;
+    $("ref").textContent = data.id;
+    $("msg").value = text;
+    $("track").href = link;
+    $("wa").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+    $("wa").hidden = !WHATSAPP;
+    $("form").hidden = true;
+    $("out").style.display = "block";
+    $("out").scrollIntoView({behavior:"smooth"});
+  } catch (err) {
+    $("error").textContent = err instanceof TypeError || err instanceof SyntaxError ? "Could not send. Check your internet and try again." : err.message;
+    $("book").disabled = false;
+  }
 });
 $("copy").addEventListener("click", () => navigator.clipboard.writeText($("msg").value)
   .then(() => $("copy").textContent = "Copied", () => $("msg").select()));
