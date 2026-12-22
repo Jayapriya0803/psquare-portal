@@ -4,7 +4,7 @@
 <title>P Square Goods Transport</title>
 <meta name="claude:search" content="A booking request page for P Square goods vehicles in Thanjavur. Pick a vehicle size, enter pickup and drop details, then send the request by WhatsApp or copy it. Teal and amber, mobile friendly.">
 <style>
-:root{--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
+:root{color-scheme:light dark;--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#16251f;--ink:#e7f2ef;--mute:#9db3ae;--brand:#2dd4bf;--line:#2b403a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand)}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
@@ -74,6 +74,10 @@ $("here").addEventListener("click", () => {
     status.textContent = err.code === 1 ? "Location access was blocked. Allow it in your browser, or type the address." : "Could not find your location. Please try again or type the address.";
   }, {enableHighAccuracy: true, timeout: 15000});
 });
+$("when").addEventListener("click", () => { try { $("when").showPicker(); } catch {} });
+const setMin = () => $("when").min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+setMin();
+$("when").addEventListener("focus", setMin);
 $("form").addEventListener("submit", e => {
   e.preventDefault();
   const text = `New booking - P Square Thanjavur
