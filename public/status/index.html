@@ -17,12 +17,12 @@ button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radi
 a.btn[hidden]{display:none}#error{color:#dc2626}
 #out{display:none;margin-top:16px}#copy,#here{background:var(--line);color:var(--ink)}#here{margin:0}#here-status{font-size:.85rem;margin:4px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}.card p{margin:4px 0;color:var(--ink);overflow-wrap:anywhere}.badge{font-weight:700;color:var(--brand)}a{color:var(--brand)}a.btn{color:#221800}select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}#error{color:#dc2626}[hidden]{display:none!important}.plain{background:var(--line);color:var(--ink)}</style></head><body><main>
-<h1>P Square</h1><p>Booking status</p><div id="box" class="card">Loading...</div>
+<h1>P Square</h1><p>Booking status</p><p id="error" role="alert"></p><div id="box" class="card">Loading...</div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const LABEL = { new: "Received", assigned: "Confirmed, porter assigned", picked_up: "Picked up", delivered: "Delivered", cancelled: "Cancelled" };
+const LABEL = { new: "Finding a porter", quoted: "Fare waiting for your approval", assigned: "Confirmed, porter assigned", picked_up: "Picked up", delivered: "Delivered", cancelled: "Cancelled" };
 const mapUrl = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 async function load() {
   try {
@@ -32,10 +32,26 @@ async function load() {
     const d = b.driver;
     $("box").innerHTML = `<p><b>${esc(b.ref)}</b></p><p class="badge">${esc(LABEL[b.status])}</p>
       <p>Vehicle: ${esc(b.vehicle)}</p><p>Pickup: ${esc(b.pickup)}</p><p>Drop: ${esc(b.drop)}</p>
-      <p>When: ${esc(b.when.replace("T", " "))}</p>${b.fare ? `<p>Fare: Rs ${esc(b.fare)}</p>` : ""}
+      <p>When: ${esc(b.when.replace("T", " "))}</p>${b.fare ? `<p>Fare: <b>Rs ${esc(b.fare)}</b></p>` : ""}
+      ${b.status === "quoted" ? `<button type="button" data-action="accept" data-fare="${esc(b.fare)}">Accept fare</button><button type="button" class="plain" data-action="reject" data-fare="${esc(b.fare)}">Reject and find another porter</button>` : ""}
+      ${["new", "quoted"].includes(b.status) ? `<button type="button" class="plain" data-action="cancel">Cancel booking</button>` : ""}
       ${d ? `<h2>Your porter</h2><p>${esc(d.name)}</p><p>Vehicle number: ${esc(d.vehicleNo)}</p>${d.phone ? `<p><a href="tel:${esc(d.phone)}">Call ${esc(d.phone)}</a></p>` : ""}` : ""}`;
   } catch { $("box").textContent = "Could not load. Check your internet."; }
 }
+$("box").addEventListener("click", async e => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  const { action, fare } = button.dataset;
+  if (action === "cancel" && !confirm("Cancel this booking?")) return;
+  button.disabled = true;
+  $("error").textContent = "";
+  try {
+    const res = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ t: new URLSearchParams(location.search).get("t"), action, fare }) });
+    if (!res.ok) $("error").textContent = (await res.json()).error;
+  } catch { $("error").textContent = "Could not send. Check your internet."; }
+  load();
+});
 load();
 setInterval(load, 30000);
 </script></body></html>

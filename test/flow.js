@@ -31,24 +31,41 @@ assert.equal((await call("/api/drivers")).code, 401);
 
 const office = await login("office", officePw);
 for (const [name, phone] of [["One", "9000000002"], ["Two", "9000000003"]])
-  assert.equal((await call("/api/drivers", "POST", { name, phone, vehicleNo: "TN49", pin }, office)).code, 200);
+  assert.equal((await call("/api/drivers", "POST", { name, phone, vehicleNo: "TN49", vehicle: "Mini", pin }, office)).code, 200);
 const one = await login("9000000002", pin), two = await login("9000000003", pin);
 const [{ id: driverId }] = await query("select id from users where username = '9000000002'");
 
-assert.equal((await call("/api/bookings", "PATCH", { id: 1, status: "delivered" }, office)).code, 400);
-assert.equal((await call("/api/bookings", "PATCH", { id: 1, driverId, fare: 300 }, one)).code, 404);
-assert.equal((await call("/api/bookings", "PATCH", { id: 1, driverId, fare: 300 }, office)).code, 200);
-assert.equal((await call("/api/bookings", "GET", null, one)).body.bookings.length, 1);
-assert.equal((await call("/api/bookings", "GET", null, two)).body.bookings.length, 0);
-assert.equal((await call("/api/bookings", "PATCH", { id: 1, status: "picked_up" }, two)).code, 404);
-assert.equal((await call("/api/drivers", "GET", null, one)).code, 403);
+const patch = (body, who) => call("/api/bookings", "PATCH", body, who);
+const jobs = async who => (await call("/api/bookings", "GET", null, who)).body.bookings;
+const view = async () => (await call(`/api/status?t=${made.body.token}`)).body;
+const reply = (action, fare) => call("/api/status", "POST", { t: made.body.token, action, fare });
 
-let status = (await call(`/api/status?t=${made.body.token}`)).body;
-assert.deepEqual([status.status, status.driver.name, status.driver.phone, status.fare], ["assigned", "One", "9000000002", 300]);
+assert.equal((await patch({ id: 1, status: "delivered" }, office)).code, 400);
+// Both Mini porters get the offer, without the customer's details.
+for (const who of [one, two]) assert.deepEqual([(await jobs(who)).length, (await jobs(who))[0].phone], [1, undefined]);
+assert.equal((await patch({ id: 1, action: "accept", fare: 0 }, one)).code, 400);
+// First to accept wins.
+assert.equal((await patch({ id: 1, action: "accept", fare: 500 }, one)).code, 200);
+assert.equal((await patch({ id: 1, action: "accept", fare: 400 }, two)).code, 409);
+assert.equal((await jobs(two)).length, 0);
+assert.deepEqual([(await view()).status, (await view()).fare, (await view()).driver.phone], ["quoted", 500, ""]);
+assert.equal((await patch({ id: 1, status: "picked_up" }, one)).code, 400);
+// Customer rejects: the other porter is offered it, the first is not.
+assert.equal((await reply("reject", 999)).code, 409);
+assert.equal((await reply("reject", 500)).code, 200);
+assert.deepEqual([(await jobs(one)).length, (await jobs(two)).length], [0, 1]);
+assert.equal((await patch({ id: 1, action: "accept", fare: 300 }, two)).code, 200);
+assert.equal((await reply("accept", 300)).code, 200);
+assert.equal((await reply("cancel")).code, 409);
+assert.equal((await jobs(two))[0].phone, booking.phone);
+assert.equal((await patch({ id: 1, status: "picked_up" }, one)).code, 404);
+assert.equal((await call("/api/drivers", "GET", null, one)).code, 403);
+let status = await view();
+assert.deepEqual([status.status, status.driver.name, status.driver.phone, status.fare], ["assigned", "Two", "9000000003", 300]);
 assert.equal((await call("/api/status?t=wrong")).code, 404);
-assert.equal((await call("/api/bookings", "PATCH", { id: 1, status: "picked_up" }, one)).code, 200);
-assert.equal((await call("/api/bookings", "PATCH", { id: 1, status: "delivered" }, one)).code, 200);
-status = (await call(`/api/status?t=${made.body.token}`)).body;
+assert.equal((await patch({ id: 1, status: "picked_up" }, two)).code, 200);
+assert.equal((await patch({ id: 1, status: "delivered" }, two)).code, 200);
+status = await view();
 assert.deepEqual([status.status, status.driver.phone], ["delivered", ""]);
 
 for (let i = 0; i < 5; i++) await login("9000000003", "000000");

@@ -7,6 +7,11 @@ const pinHash = pin => {
   return hashPassword(String(pin));
 };
 
+const vehicleType = v => {
+  if (!["Bike", "Mini", "Swift", "Cargo", "Max"].includes(v)) throw new Fail(400, "Choose the vehicle type");
+  return v;
+};
+
 // Office only.
 export default route({
   GET: async ({ req }) => {
@@ -18,9 +23,9 @@ export default route({
     const phone = String(body.phone ?? "").replace(/\D/g, "");
     if (phone.length !== 10) throw new Fail(400, "Enter the driver's 10-digit mobile number");
     const rows = await query(
-      `insert into users (name, username, role, phone, vehicle_no, pass_hash, paid_until) values ($1,$2,'driver',$2,$3,$4,current_date + interval '1 month')
+      `insert into users (name, username, role, phone, vehicle_no, pass_hash, vehicle_type, paid_until) values ($1,$2,'driver',$2,$3,$4,$5,current_date + interval '1 month')
        on conflict (username) do nothing returning id`,
-      [text(body.name, "Name", 80), phone, text(body.vehicleNo, "Vehicle number", 20), pinHash(body.pin)]);
+      [text(body.name, "Name", 80), phone, text(body.vehicleNo, "Vehicle number", 20), pinHash(body.pin), vehicleType(body.vehicle)]);
     if (!rows.length) throw new Fail(409, "That mobile number is already added");
     return {};
   },

@@ -32,6 +32,7 @@ a.btn[hidden]{display:none}#error{color:#dc2626}
 <form id="add" class="card"><h2>Add a porter</h2>
 <label class="f">Name<input id="d-name" required></label>
 <label class="f">Mobile number<input id="d-phone" type="tel" required></label>
+<label class="f">Vehicle type<select id="d-type" required><option value="">Choose</option><option>Bike</option><option>Mini</option><option>Swift</option><option>Cargo</option><option>Max</option></select></label>
 <label class="f">Vehicle number<input id="d-vehicle" required></label>
 <label class="f">PIN (6 to 12 digits)<input id="d-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6,12}" required></label>
 <button>Add porter</button></form></section>
@@ -40,7 +41,7 @@ a.btn[hidden]{display:none}#error{color:#dc2626}
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const LABEL = { new: "Received", assigned: "Confirmed, porter assigned", picked_up: "Picked up", delivered: "Delivered", cancelled: "Cancelled" };
+const LABEL = { new: "Waiting for a porter", quoted: "Waiting for customer to accept fare", assigned: "Confirmed, porter assigned", picked_up: "Picked up", delivered: "Delivered", cancelled: "Cancelled" };
 const mapUrl = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 let user, drivers = [], bookings = [], dirty = false;
 
@@ -61,39 +62,50 @@ async function act(path, method, body) {
   catch (e) { fail(e); scrollTo(0, 0); return false; }
 }
 
-const whatsapp = b => {
-  const digits = b.phone.replace(/\D/g, "");
-  const link = `${location.origin}/status/?t=${b.token}`;
-  const text = `Your P Square booking ${b.ref} is confirmed. Fare: Rs ${b.fare}. To check your status, click: ${link}`;
-  return `https://wa.me/${digits.length === 10 ? "91" + digits : digits}?text=${encodeURIComponent(text)}`;
+const wa = (number, text) => {
+  const digits = number.replace(/\D/g, "");
+  return esc(`https://wa.me/${digits.length === 10 ? "91" + digits : digits}?text=${encodeURIComponent(text)}`);
 };
+const send = (number, text, label) => `<a class="btn" target="_blank" rel="noopener" href="${wa(number, text)}">${label}</a>`;
 const button = (b, status, label, cls = "") => `<button type="button" class="${cls}" data-id="${b.id}" data-status="${status}">${label}</button>`;
+const answer = (b, action, label) => `<button type="button" class="plain" data-id="${b.id}" data-action="${action}">${label}</button>`;
+const details = b => `<p><b>${b.ref}</b> <span class="badge">${LABEL[b.status]}</span></p>
+  <p>${esc(b.when_at.replace("T", " "))} · ${esc(b.vehicle)}</p>
+  ${b.name ? `<p>${esc(b.name)} · <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></p>` : ""}
+  <p>Pickup: ${esc(b.pickup)} · <a href="${mapUrl(b.pin || b.pickup)}" target="_blank" rel="noopener">Map</a></p>
+  <p>Drop: ${esc(b.drop_addr)} · <a href="${mapUrl(b.drop_pin || b.drop_addr)}" target="_blank" rel="noopener">Map</a></p>
+  <p>Load: ${esc(b.material)}</p>${b.fare ? `<p>Fare: Rs ${b.fare}</p>` : ""}`;
 
-function card(b) {
-  const office = user.role === "office";
-  const open = ["new", "assigned", "picked_up"].includes(b.status);
+function porterCard(b) {
+  return `<div class="card">${details(b)}
+    ${b.status === "new" ? `<form class="quote" data-id="${b.id}"><label class="f">Your fare (Rs)<input type="number" min="1" name="fare" inputmode="numeric" required></label><button>Accept with this fare</button></form>${answer(b, "decline", "Decline")}` : ""}
+    ${b.status === "quoted" ? answer(b, "withdraw", "Withdraw my fare") : ""}
+    ${b.status === "assigned" ? button(b, "picked_up", "Picked up") : ""}
+    ${b.status === "picked_up" ? button(b, "delivered", "Delivered") : ""}</div>`;
+}
+
+function officeCard(b) {
+  const open = !["delivered", "cancelled"].includes(b.status);
+  const link = `${location.origin}/status/?t=${b.token}`;
   const options = drivers.filter(d => (d.active && !d.expired) || d.id === b.driver_id)
-    .map(d => `<option value="${d.id}" ${d.id === b.driver_id ? "selected" : ""}>${esc(d.name)} (${esc(d.vehicle_no)})</option>`).join("");
-  return `<div class="card"><p><b>${b.ref}</b> <span class="badge">${LABEL[b.status]}</span></p>
-    <p>${esc(b.when_at.replace("T", " "))} · ${esc(b.vehicle)}</p>
-    <p>${esc(b.name)} · <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></p>
-    <p>Pickup: ${esc(b.pickup)} · <a href="${mapUrl(b.pin || b.pickup)}" target="_blank" rel="noopener">Map</a></p>
-    <p>Drop: ${esc(b.drop_addr)} · <a href="${mapUrl(b.drop_addr)}" target="_blank" rel="noopener">Map</a></p>
-    <p>Load: ${esc(b.material)}</p>${b.fare ? `<p>Fare: Rs ${b.fare}</p>` : ""}
-    ${office && open ? `<form class="assign" data-id="${b.id}">
-      <label class="f">Fare (Rs)<input type="number" min="1" name="fare" value="${b.fare ?? ""}" required></label>
-      <select name="driver" required><option value="">Choose porter</option>${options}</select>
-      <button>${b.driver_id ? "Save changes" : "Confirm and assign"}</button></form>` : ""}
-    ${office && b.driver_id && b.status !== "cancelled" ? `<a class="btn" target="_blank" rel="noopener" href="${esc(whatsapp(b))}">Send confirmation on WhatsApp</a>` : ""}
+    .map(d => `<option value="${d.id}" ${d.id === b.driver_id ? "selected" : ""}>${esc(d.name)} (${esc([d.vehicle_type, d.vehicle_no].join(" "))})</option>`).join("");
+  const offer = `New P Square ${b.vehicle} job ${b.ref} on ${b.when_at.replace("T", " ")}. Pickup: ${b.pickup}. Drop: ${b.drop_addr}. Load: ${b.material}. To accept with your fare or decline, sign in: ${location.origin}/admin/`;
+  return `<div class="card">${details(b)}${b.driver_name ? `<p>Porter: ${esc(b.driver_name)}</p>` : ""}
+    ${b.status === "new" ? (b.offered.length ? `<p>Offered to ${b.offered.length} ${esc(b.vehicle)} porter(s).</p>${b.offered.map(o => send(o.whatsapp, offer, `Tell ${esc(o.name)} on WhatsApp`)).join("")}` : `<p class="badge">No ${esc(b.vehicle)} porter is available. Assign one below or call the customer.</p>`) : ""}
+    ${b.status === "quoted" ? send(b.phone, `A porter has offered Rs ${b.fare} for your P Square booking ${b.ref}. To accept or reject, click: ${link}`, "Send fare to customer on WhatsApp") : ""}
+    ${["assigned", "picked_up", "delivered"].includes(b.status) ? send(b.phone, `Your P Square booking ${b.ref} is confirmed. Fare: Rs ${b.fare}. To check your status, click: ${link}`, "Send confirmation on WhatsApp") : ""}
     ${b.status === "assigned" ? button(b, "picked_up", "Picked up") : ""}
     ${b.status === "picked_up" ? button(b, "delivered", "Delivered") : ""}
-    ${office && open ? button(b, "cancelled", "Cancel booking", "plain") : ""}</div>`;
+    ${open ? `<details><summary>Assign by hand</summary><form class="assign" data-id="${b.id}">
+      <label class="f">Fare (Rs)<input type="number" min="1" name="fare" value="${b.fare ?? ""}" required></label>
+      <select name="driver" required><option value="">Choose porter</option>${options}</select>
+      <button>Save</button></form></details>${button(b, "cancelled", "Cancel booking", "plain")}` : ""}</div>`;
 }
 
 function render() {
   const all = $("filter").value === "all";
   const shown = bookings.filter(b => all || !["delivered", "cancelled"].includes(b.status));
-  $("list").innerHTML = shown.map(card).join("") || "<p>No bookings to show.</p>";
+  $("list").innerHTML = shown.map(user.role === "office" ? officeCard : porterCard).join("") || "<p>No bookings to show.</p>";
   $("drivers").innerHTML = drivers.map(d => `<div class="card"><p>${esc(d.name)} · ${esc(d.phone)} · ${esc([d.vehicle_type, d.vehicle_no].filter(Boolean).join(" "))}${d.approved ? (d.active ? "" : " (off)") : ' <span class="badge">Waiting for approval</span>'}</p>
     ${d.age ? `<p>Age ${d.age} · <a href="https://wa.me/91${esc(d.whatsapp)}" target="_blank" rel="noopener">WhatsApp ${esc(d.whatsapp)}</a></p><p>${esc(d.vehicle_desc)}</p>` : ""}
     ${d.approved ? `<p>${d.expired ? '<span class="badge">Plan ended</span>' : "Plan valid until"} ${d.paid_until ?? ""}</p><button type="button" data-paid="${d.id}">Record Rs 200 payment (1 year)</button>` : ""}
@@ -135,7 +147,9 @@ $("app").addEventListener("submit", async e => {
   e.preventDefault();
   const form = e.target;
   if (form.id === "add") {
-    if (await act("drivers", "POST", { name: $("d-name").value, phone: $("d-phone").value, vehicleNo: $("d-vehicle").value, pin: $("d-pin").value })) form.reset();
+    if (await act("drivers", "POST", { name: $("d-name").value, phone: $("d-phone").value, vehicle: $("d-type").value, vehicleNo: $("d-vehicle").value, pin: $("d-pin").value })) form.reset();
+  } else if (form.className === "quote") {
+    await act("bookings", "PATCH", { id: form.dataset.id, action: "accept", fare: form.elements.fare.value });
   } else if (form.className === "assign") {
     await act("bookings", "PATCH", { id: form.dataset.id, driverId: form.elements.driver.value, fare: form.elements.fare.value });
   } else if (form.className === "pin") {
@@ -148,6 +162,8 @@ $("app").addEventListener("click", async e => {
   if (b.dataset.status) {
     if ((b.dataset.status === "cancelled" || b.dataset.status === "delivered") && !confirm(`Mark this booking as ${LABEL[b.dataset.status]}?`)) return;
     await act("bookings", "PATCH", { id: b.dataset.id, status: b.dataset.status });
+  } else if (b.dataset.action) {
+    await act("bookings", "PATCH", { id: b.dataset.id, action: b.dataset.action });
   } else if (b.dataset.paid) {
     if (confirm("Have you received Rs 200 from this porter? This adds 1 year.")) await act("drivers", "PATCH", { id: b.dataset.paid, paid: true });
   } else if (b.dataset.driver) await act("drivers", "PATCH", { id: b.dataset.driver, active: Boolean(b.dataset.active) });

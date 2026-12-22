@@ -15,7 +15,7 @@ main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand
 button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:10px;border:0;margin-top:10px;font:600 1rem system-ui;background:var(--accent);color:#221800;text-decoration:none;cursor:pointer}
 .map{width:100%;height:200px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
 a.btn[hidden]{display:none}#error{color:#dc2626}
-#out{display:none;margin-top:16px}#copy,#here{background:var(--line);color:var(--ink)}#here{margin:0}#here-status{font-size:.85rem;margin:4px 0 8px}
+#out{display:none;margin-top:16px}#copy,.here{background:var(--line);color:var(--ink)}.here{margin:0}.here-status{font-size:.85rem;margin:4px 0 8px}
 </style></head><body><main>
 <h1>P Square</h1><p>Goods pickup and delivery in Thanjavur</p>
 <form id="form">
@@ -30,9 +30,10 @@ a.btn[hidden]{display:none}#error{color:#dc2626}
 <label class="f">Your name<input id="name" required></label>
 <label class="f">Mobile number<input id="phone" type="tel" pattern="[0-9+ ]{10,15}" required></label>
 <label class="f">Pickup address<input id="from" required></label>
-<button type="button" id="here">Use my current location</button><p id="here-status" role="status"></p>
+<button type="button" id="from-here" class="here">Use my current location</button><p id="from-status" class="here-status" role="status"></p>
 <iframe class="map" id="from-map" title="Pickup location on Google Maps" loading="lazy" src="https://maps.google.com/maps?q=Thanjavur&output=embed"></iframe>
 <label class="f">Drop address<input id="to" required></label>
+<button type="button" id="to-here" class="here">Use my current location</button><p id="to-status" class="here-status" role="status"></p>
 <iframe class="map" id="to-map" title="Drop location on Google Maps" loading="lazy" src="https://maps.google.com/maps?q=Thanjavur&output=embed"></iframe>
 <label class="f">Date and time<input id="when" type="datetime-local" required></label>
 <label class="f">Material and approximate weight<textarea id="load" rows="2" required></textarea></label>
@@ -44,39 +45,39 @@ a.btn[hidden]{display:none}#error{color:#dc2626}
 <a class="btn" id="track" target="_blank" rel="noopener">Check booking status</a>
 <a class="btn" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a>
 <button id="copy" type="button">Copy booking ID and link</button>
-<p>The booking is confirmed only after P Square replies with the fare.</p></div>
+<p>A porter will offer a fare. Open the status link to accept it. The booking is confirmed only after you accept.</p></div>
 </main>
 <script>
 const WHATSAPP = ""; // P Square number with country code, e.g. 91XXXXXXXXXX
 const $ = id => document.getElementById(id);
-let pin = ""; // "lat,lng" of the pickup, set by the location button
+const pins = { from: "", to: "" }; // "lat,lng" set by the location buttons
 const showMap = (id, q) => $(`${id}-map`).src = `https://maps.google.com/maps?q=${encodeURIComponent(q)}&output=embed`;
-const place = id => { if (id === "from" && pin) return pin; const v = $(id).value.trim(); return /tamil/i.test(v) ? v : `${v}, Tamil Nadu`; };
+const place = id => { if (pins[id]) return pins[id]; const v = $(id).value.trim(); return /tamil/i.test(v) ? v : `${v}, Tamil Nadu`; };
 ["from","to"].forEach(id => {
   let timer;
   $(id).addEventListener("input", () => {
     clearTimeout(timer);
-    if (id === "from" && pin) { pin = ""; $("here-status").textContent = "Address changed, so the pin was removed. Tap the button again if you are at the pickup spot."; }
+    if (pins[id]) { pins[id] = ""; $(`${id}-status`).textContent = "Address changed, so the pin was removed. Tap the button again if you are at that spot."; }
     timer = setTimeout(() => {
       const q = $(id).value.trim() ? place(id) : "Thanjavur";
       showMap(id, q);
     }, 1000);
   });
 });
-$("here").addEventListener("click", () => {
-  const status = $("here-status"), typed = $("from").value;
+["from","to"].forEach(id => $(`${id}-here`).addEventListener("click", () => {
+  const status = $(`${id}-status`), typed = $(id).value, name = id === "from" ? "Pickup" : "Drop";
   if (!navigator.geolocation) return status.textContent = "This browser cannot share location. Please type the address.";
   status.textContent = "Finding your location...";
   navigator.geolocation.getCurrentPosition(({coords}) => {
-    if ($("from").value !== typed) return status.textContent = "";
-    pin = `${coords.latitude.toFixed(6)},${coords.longitude.toFixed(6)}`;
-    if (!typed.trim()) $("from").value = `My current location (${pin})`;
-    showMap("from", pin);
-    status.textContent = `Pickup pinned to your location, accurate to about ${Math.round(coords.accuracy)} m. Check the map.`;
+    if ($(id).value !== typed) return status.textContent = "";
+    pins[id] = `${coords.latitude.toFixed(6)},${coords.longitude.toFixed(6)}`;
+    if (!typed.trim()) $(id).value = `My current location (${pins[id]})`;
+    showMap(id, pins[id]);
+    status.textContent = `${name} pinned to your location, accurate to about ${Math.round(coords.accuracy)} m. Check the map.`;
   }, err => {
     status.textContent = err.code === 1 ? "Location access was blocked. Allow it in your browser, or type the address." : "Could not find your location. Please try again or type the address.";
   }, {enableHighAccuracy: true, timeout: 15000});
-});
+}));
 $("when").addEventListener("click", () => { try { $("when").showPicker(); } catch {} });
 const setMin = () => $("when").min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 setMin();
@@ -91,7 +92,7 @@ $("form").addEventListener("submit", async e => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         vehicle: document.querySelector('[name=v]:checked').value, name: $("name").value, phone: $("phone").value,
-        from: $("from").value, to: $("to").value, pin, when: $("when").value, material: $("load").value,
+        from: $("from").value, to: $("to").value, pin: pins.from, dropPin: pins.to, when: $("when").value, material: $("load").value,
       }),
     });
     const data = await res.json();
