@@ -15,7 +15,7 @@ export const server = createServer(async (req, res) => {
   else if (!/\.\w+$/.test(path)) file = join(file, "index.html");
   try {
     const body = await readFile(file);
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Content-Type", file.endsWith(".svg") ? "image/svg+xml" : "text/html; charset=utf-8");
     res.end(body);
   } catch {
     res.statusCode = 404;

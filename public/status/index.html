@@ -3,11 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>P Square booking status</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <style>
 :root{color-scheme:light dark;--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#16251f;--ink:#e7f2ef;--mute:#9db3ae;--brand:#2dd4bf;--line:#2b403a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand)}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
+main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand);display:flex;align-items:center;gap:12px}h1 img{width:48px;height:48px}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
 .v{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .v label{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
 .v label:has(:checked){border-color:var(--accent)}.v b{display:block}.v span{font-size:.85rem;color:var(--mute)}
@@ -17,7 +18,7 @@ button,a.btn{display:block;width:100%;text-align:center;padding:13px;border-radi
 a.btn[hidden]{display:none}#error{color:#dc2626}
 #out{display:none;margin-top:16px}#copy,#here{background:var(--line);color:var(--ink)}#here{margin:0}#here-status{font-size:.85rem;margin:4px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}.card p{margin:4px 0;color:var(--ink);overflow-wrap:anywhere}.badge{font-weight:700;color:var(--brand)}a{color:var(--brand)}a.btn{color:#221800}select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin-bottom:10px}#error{color:#dc2626}[hidden]{display:none!important}.plain{background:var(--line);color:var(--ink)}</style></head><body><main>
-<h1>P Square</h1><p>Booking status</p><p id="error" role="alert"></p><div id="box" class="card">Loading...</div>
+<h1><img src="/logo.svg" alt="">P Square</h1><p>Booking status</p><p id="error" role="alert"></p><div id="box" class="card">Loading...</div>
 </main>
 <script>
 const $ = id => document.getElementById(id);

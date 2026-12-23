@@ -2,12 +2,13 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>P Square Goods Transport</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <meta name="claude:search" content="A booking request page for P Square goods vehicles in Thanjavur. Pick a vehicle size, enter pickup and drop details, then send the request by WhatsApp or copy it. Teal and amber, mobile friendly.">
 <style>
 :root{color-scheme:light dark;--bg:#f4f7f6;--card:#fff;--ink:#14302c;--mute:#5b706c;--brand:#0f766e;--accent:#f59e0b;--line:#d5e0dd}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1917;--card:#16251f;--ink:#e7f2ef;--mute:#9db3ae;--brand:#2dd4bf;--line:#2b403a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand)}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
+main{max-width:640px;margin:auto;padding:24px 16px}h1{margin:0;color:var(--brand);display:flex;align-items:center;gap:12px}h1 img{width:48px;height:48px}h2{font-size:1.05rem;margin:24px 0 8px}p{color:var(--mute);margin:4px 0}
 .v{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .v label{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
 .v label:has(:checked){border-color:var(--accent)}.v b{display:block}.v span{font-size:.85rem;color:var(--mute)}
@@ -20,7 +21,7 @@ input[type=date]{min-height:52px}.hint{display:block;font-size:.85rem;color:var(
 input:not([type=radio])#time{min-height:64px;font-size:1.4rem;font-weight:600;border:2px solid var(--accent);border-radius:12px;cursor:pointer}#time::-webkit-calendar-picker-indicator{transform:scale(1.8);margin-right:10px;cursor:pointer}#error{color:#dc2626}
 #out{display:none;margin-top:16px}#copy,.here{background:var(--line);color:var(--ink)}.here{margin:0}.here-status{font-size:.85rem;margin:4px 0 8px}
 </style></head><body><main>
-<h1>P Square</h1><p>Goods pickup and delivery in Thanjavur</p>
+<h1><img src="/logo.svg" alt="">P Square</h1><p>Goods pickup and delivery in Thanjavur</p>
 <form id="form">
 <h2>Choose a vehicle</h2><div class="v">
 <label><input type="radio" name="v" value="Bike"><b>Bike</b><span>Two-wheeler, one small box, up to 20 kg</span></label>
