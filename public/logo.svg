@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <title>P Square</title>
   <rect width="64" height="64" rx="14" fill="#0f766e"/>
-  <path fill="#fff" fill-rule="evenodd" d="M18 14h16a12 12 0 0 1 0 24h-6v12H18zM28 23v6h6a3 3 0 0 0 0-6z"/>
-  <rect x="34" y="40" width="12" height="10" rx="1.5" fill="#f59e0b"/>
-  <path fill="#0f766e" d="M38.5 40h3v4h-3z"/>
+  <rect x="11" y="5" width="42" height="30" rx="4" fill="#f59e0b"/>
+  <g transform="translate(10.5 3.8) scale(.65)">
+    <path fill="#fff" fill-rule="evenodd" d="M9 10h15a11 11 0 0 1 0 22h-4v8H9zM20 18v6h4a3 3 0 0 0 0-6z"/>
+    <path fill="none" stroke="#fff" stroke-width="5.5" stroke-linejoin="round" d="M41.500 18.500C42 10.500 54 10.500 54 18.500C54 23 48 26 42 32H56.500"/>
+  </g>
+  <circle cx="32" cy="41.500" r="4.500" fill="#fff"/>
+  <path fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round" d="M19 36v7q0 7 7 7h12q7 0 7-7v-7M32 50v5l-6 5.500M32 55l6 5.500"/>
 </svg>
